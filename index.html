@@ -1,0 +1,1814 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Bó hoa Lily 3D ASCII - Interactive Web</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet" />
+  <style>
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: #050505;
+      color: #f8fafc;
+      font-family: 'Inter', sans-serif;
+      touch-action: none;
+    }
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+    .mono {
+      font-family: 'JetBrains Mono', monospace;
+    }
+    /* Nút bấm trung tâm màn hình chờ */
+    .start-btn {
+      background: linear-gradient(135deg, rgba(244, 114, 182, 0.2), rgba(56, 189, 248, 0.2));
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      box-shadow: 0 0 36px rgba(244, 114, 182, 0.22), 0 0 70px rgba(56, 189, 248, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+      backdrop-filter: blur(14px);
+      transition: transform 0.25s ease, box-shadow 0.25s ease, border-color 0.25s ease;
+    }
+    .start-btn:hover {
+      transform: translateY(-2px) scale(1.03);
+      border-color: rgba(244, 114, 182, 0.65);
+      box-shadow: 0 0 48px rgba(244, 114, 182, 0.35), 0 0 90px rgba(56, 189, 248, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+    }
+    .start-btn:active {
+      transform: scale(0.98);
+    }
+    /* Thanh điều khiển nổi gọn gàng */
+    .control-bar {
+      background: rgba(12, 12, 16, 0.72);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      backdrop-filter: blur(14px);
+      box-shadow: 0 12px 40px rgba(0, 0, 0, 0.55);
+    }
+    .ctrl-btn {
+      transition: background-color 0.2s ease, color 0.2s ease, border-color 0.2s ease, transform 0.15s ease;
+    }
+    .ctrl-btn:hover {
+      background: rgba(255, 255, 255, 0.12);
+    }
+    .ctrl-btn:active {
+      transform: scale(0.95);
+    }
+    .ctrl-btn.active {
+      background: rgba(244, 114, 182, 0.22);
+      border-color: rgba(244, 114, 182, 0.55);
+      color: #fbcfe8;
+    }
+    @keyframes pulseRing {
+      0% { transform: scale(0.92); opacity: 0.55; }
+      70% { transform: scale(1.18); opacity: 0; }
+      100% { transform: scale(1.18); opacity: 0; }
+    }
+    .pulse-ring {
+      animation: pulseRing 2.6s cubic-bezier(0.215, 0.61, 0.355, 1) infinite;
+    }
+    /* Hiệu ứng rung nhẹ khi nhập sai tên hoặc mật khẩu */
+    @keyframes shakeError {
+      0%, 100% { transform: translateX(0); }
+      20%, 60% { transform: translateX(-7px); }
+      40%, 80% { transform: translateX(7px); }
+    }
+    .shake-error {
+      animation: shakeError 0.38s ease-in-out;
+    }
+    /* Thẻ kính mờ cho màn hình khóa 2 bước */
+    .glass-card {
+      background: rgba(14, 14, 20, 0.72);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      backdrop-filter: blur(18px);
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.7), 0 0 40px rgba(244, 114, 182, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+    }
+    .lock-input {
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      transition: border-color 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease;
+    }
+    .lock-input:focus {
+      outline: none;
+      background: rgba(255, 255, 255, 0.08);
+      border-color: rgba(244, 114, 182, 0.65);
+      box-shadow: 0 0 0 3px rgba(244, 114, 182, 0.16), 0 0 20px rgba(56, 189, 248, 0.12);
+    }
+  </style>
+</head>
+<body class="relative select-none">
+
+  <!-- Canvas chính vẽ bướm Morpho, bụi ánh sáng và bó hoa 3D ASCII -->
+  <canvas id="sceneCanvas"></canvas>
+
+  <!-- Màn hình khóa 2 bước ban đầu (chỉ chạy hoạt ảnh khi mở khóa thành công) -->
+  <div id="startOverlay" class="fixed inset-0 z-30 flex flex-col items-center justify-center bg-[#050505] px-4 transition-opacity duration-700">
+    <!-- Vầng sáng nền dịu mắt -->
+    <div class="pointer-events-none absolute inset-0 flex items-center justify-center overflow-hidden">
+      <div class="h-72 w-72 rounded-full bg-pink-500/10 blur-[100px] -translate-x-12 -translate-y-8"></div>
+      <div class="h-72 w-72 rounded-full bg-sky-500/10 blur-[100px] translate-x-12 translate-y-8"></div>
+    </div>
+
+    <div id="lockCard" class="glass-card relative w-full max-w-sm rounded-3xl p-6 sm:p-8 text-center">
+      <!-- Nhãn trang trí -->
+      <div class="mb-5 inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/5 px-3 py-1 text-[11px] tracking-wide text-slate-300 mono">
+        <span class="h-2 w-2 rounded-full bg-sky-400 shadow-[0_0_8px_#38bdf8]"></span>
+        <span id="lockStepBadge">step 1/2 // private_garden</span>
+      </div>
+
+      <!-- Bước 1: Nhập tên -->
+      <div id="stepName" class="transition-all duration-300">
+        <h1 id="lockTitleEl" class="mb-2 text-2xl sm:text-3xl font-semibold tracking-tight text-white">
+          Bó hoa cho bông hoa đẹp nhất
+        </h1>
+        <p id="lockSubtitleEl" class="mb-6 text-xs sm:text-sm text-slate-400">
+          Made by HK for "yêu"
+        </p>
+
+        <form id="nameForm" class="space-y-4">
+          <div class="relative">
+            <input
+              id="nameInput"
+              type="text"
+              autocomplete="off"
+              placeholder="Nhập tên..."
+              class="lock-input w-full rounded-2xl px-4 py-3.5 text-center text-sm sm:text-base text-white placeholder-slate-500"
+            />
+          </div>
+          <p id="nameError" class="hidden text-xs text-rose-400">
+            Tên chưa đúng rồi, hãy thử lại nhé.
+          </p>
+          <button
+            type="submit"
+            class="start-btn w-full flex items-center justify-center gap-2 rounded-2xl px-5 py-3.5 text-sm font-medium text-white cursor-pointer"
+          >
+            <span>Tiếp tục</span>
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M5 12h14"/>
+              <path d="m12 5 7 7-7 7"/>
+            </svg>
+          </button>
+        </form>
+      </div>
+
+      <!-- Bước 2: Nhập mật khẩu 8 số -->
+      <div id="stepPasscode" class="hidden transition-all duration-300">
+        <div class="mb-4 flex items-center justify-between gap-2">
+          <button
+            id="backToNameBtn"
+            type="button"
+            class="inline-flex items-center gap-1 rounded-full border border-white/10 bg-white/5 px-3 py-1.5 text-[11px] text-slate-300 hover:bg-white/10 transition cursor-pointer"
+          >
+            <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="m15 18-6-6 6-6"/>
+            </svg>
+            <span>Quay lại</span>
+          </button>
+          <span id="expectedNameBadge" class="rounded-full border border-pink-400/30 bg-pink-500/10 px-3 py-1 text-[11px] font-medium text-pink-200">
+            Nguyễn Thu Trang
+          </span>
+        </div>
+
+        <h2 class="mb-1.5 text-xl sm:text-2xl font-semibold tracking-tight text-white">
+          Nhập mật khẩu
+        </h2>
+        <p id="lockHintEl" class="mb-5 text-xs sm:text-sm text-sky-300/90 italic">
+          "the day you came into this world"
+        </p>
+
+        <form id="passcodeForm" class="space-y-4">
+          <div class="relative">
+            <input
+              id="passcodeInput"
+              type="password"
+              inputmode="numeric"
+              maxlength="8"
+              autocomplete="off"
+              placeholder="••••••••"
+              class="lock-input mono w-full rounded-2xl px-11 py-3.5 text-center text-lg sm:text-xl tracking-[0.35em] text-white placeholder-slate-500"
+            />
+            <button
+              id="togglePassBtn"
+              type="button"
+              class="absolute right-3 top-1/2 -translate-y-1/2 p-1.5 text-slate-400 hover:text-white transition cursor-pointer"
+              title="Hiện / Ẩn mật khẩu"
+            >
+              <!-- Icon con mắt -->
+              <svg id="eyeOpenIcon" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/>
+                <circle cx="12" cy="12" r="3"/>
+              </svg>
+              <svg id="eyeClosedIcon" class="w-4 h-4 hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M9.88 9.88a3 3 0 1 0 4.24 4.24"/>
+                <path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68"/>
+                <path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61"/>
+                <line x1="2" x2="22" y1="2" y2="22"/>
+              </svg>
+            </button>
+          </div>
+
+          <p id="passcodeError" class="hidden text-xs text-rose-400">
+            Mật khẩu chưa đúng, thử lại nhé.
+          </p>
+
+          <button
+            type="submit"
+            class="start-btn w-full flex items-center justify-center gap-2 rounded-2xl px-5 py-3.5 text-sm font-medium text-white cursor-pointer"
+          >
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <rect width="18" height="11" x="3" y="11" rx="2" ry="2"/>
+              <path d="M7 11V7a5 5 0 0 1 9.9-1"/>
+            </svg>
+            <span>Mở khóa</span>
+          </button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal chỉnh sửa trực tiếp màn hình khóa (lưu localStorage) -->
+  <div id="editLockModal" class="fixed inset-0 z-40 hidden items-center justify-center bg-black/70 backdrop-blur-sm px-4">
+    <div class="glass-card relative w-full max-w-md rounded-3xl p-6 text-left">
+      <div class="mb-4 flex items-center justify-between">
+        <div>
+          <h3 class="text-base font-semibold text-white">Sửa màn hình khóa</h3>
+          <p class="text-[11px] text-slate-400">Thay đổi được lưu trực tiếp trên trình duyệt (localStorage).</p>
+        </div>
+        <button id="closeEditModalBtn" type="button" class="inline-flex h-8 w-8 items-center justify-center rounded-full border border-white/10 bg-white/5 text-slate-400 hover:bg-white/10 hover:text-white transition cursor-pointer">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M18 6 6 18"/><path d="m6 6 12 12"/>
+          </svg>
+        </button>
+      </div>
+
+      <form id="editLockForm" class="space-y-3.5 text-xs sm:text-sm">
+        <div>
+          <label class="mb-1 block text-xs text-slate-300">Tên đăng nhập (Bước 1)</label>
+          <input id="editNameInput" type="text" required class="lock-input w-full rounded-xl px-3.5 py-2.5 text-white" />
+        </div>
+        <div>
+          <label class="mb-1 block text-xs text-slate-300">Mật khẩu 8 số (Bước 2)</label>
+          <input id="editPassInput" type="text" inputmode="numeric" maxlength="8" required class="lock-input mono w-full rounded-xl px-3.5 py-2.5 tracking-widest text-white" />
+        </div>
+        <div>
+          <label class="mb-1 block text-xs text-slate-300">Dòng gợi ý mật khẩu</label>
+          <input id="editHintInput" type="text" class="lock-input w-full rounded-xl px-3.5 py-2.5 text-white" />
+        </div>
+        <div>
+          <label class="mb-1 block text-xs text-slate-300">Tiêu đề màn hình khóa</label>
+          <input id="editTitleInput" type="text" class="lock-input w-full rounded-xl px-3.5 py-2.5 text-white" />
+        </div>
+        <div>
+          <label class="mb-1 block text-xs text-slate-300">Phụ đề màn hình khóa</label>
+          <input id="editSubtitleInput" type="text" class="lock-input w-full rounded-xl px-3.5 py-2.5 text-white" />
+        </div>
+
+        <p id="editModalMsg" class="hidden text-xs text-emerald-400">Đã lưu cấu hình màn hình khóa!</p>
+
+        <div class="flex items-center justify-between gap-2 pt-2">
+          <button
+            id="resetLockConfigBtn"
+            type="button"
+            class="rounded-xl border border-white/10 bg-white/5 px-3.5 py-2.5 text-xs font-medium text-slate-300 hover:bg-white/10 transition cursor-pointer"
+          >
+            Khôi phục mặc định
+          </button>
+          <button
+            type="submit"
+            class="start-btn rounded-xl px-5 py-2.5 text-xs font-medium text-white cursor-pointer"
+          >
+            Lưu thay đổi
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Nhãn trạng thái giai đoạn nhỏ gọn góc trên trái -->
+  <div id="hudBadge" class="pointer-events-none fixed top-4 left-4 z-20 hidden items-center gap-2.5 rounded-full border border-white/10 bg-black/50 px-3.5 py-1.5 text-[11px] text-slate-300 backdrop-blur-md mono">
+    <span id="phaseDot" class="h-2 w-2 rounded-full bg-sky-400 shadow-[0_0_8px_#38bdf8]"></span>
+    <span id="phaseText">intro: morpho_butterfly()</span>
+  </div>
+
+  <!-- Thanh điều khiển ở cạnh dưới -->
+  <div id="controlBar" class="control-bar fixed bottom-4 left-1/2 z-20 hidden -translate-x-1/2 flex-wrap items-center justify-center gap-1.5 sm:gap-2 rounded-2xl px-2.5 py-2 sm:px-3.5 sm:py-2.5 w-[calc(100%-24px)] max-w-2xl">
+    <!-- Tạm dừng / Tiếp tục -->
+    <button id="pauseBtn" class="ctrl-btn flex items-center gap-1.5 rounded-xl border border-white/10 px-3 py-2 text-xs font-medium text-slate-200 cursor-pointer" title="Tạm dừng / Tiếp tục">
+      <svg id="pauseIcon" class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="currentColor">
+        <path d="M6 5h4v14H6zm8 0h4v14h-4z"/>
+      </svg>
+      <svg id="playIcon" class="w-3.5 h-3.5 hidden" viewBox="0 0 24 24" fill="currentColor">
+        <path d="M8 5.14v14l11-7-11-7z"/>
+      </svg>
+      <span id="pauseLabel" class="hidden sm:inline">Tạm dừng</span>
+    </button>
+
+    <!-- Phát lại Intro -->
+    <button id="replayBtn" class="ctrl-btn flex items-center gap-1.5 rounded-xl border border-white/10 px-3 py-2 text-xs font-medium text-slate-200 cursor-pointer" title="Phát lại từ đầu">
+      <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M3 12a9 9 0 1 0 3-6.7L3 8"/>
+        <path d="M3 3v5h5"/>
+      </svg>
+      <span class="hidden sm:inline">Phát lại</span>
+    </button>
+
+    <!-- Tự xoay -->
+    <button id="autoRotateBtn" class="ctrl-btn active flex items-center gap-1.5 rounded-xl border border-white/10 px-3 py-2 text-xs font-medium text-slate-200 cursor-pointer" title="Bật / Tắt tự xoay">
+      <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/>
+        <path d="M21 3v5h-5"/>
+      </svg>
+      <span class="hidden sm:inline">Tự xoay</span>
+    </button>
+
+    <!-- Tự phóng to (Zoom) -->
+    <button id="autoZoomBtn" class="ctrl-btn active flex items-center gap-1.5 rounded-xl border border-white/10 px-3 py-2 text-xs font-medium text-slate-200 cursor-pointer" title="Bật / Tắt zoom nhẹ vào hoa lily">
+      <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="11" cy="11" r="7"/>
+        <path d="m21 21-4.35-4.35"/>
+        <path d="M11 8v6M8 11h6"/>
+      </svg>
+      <span class="hidden sm:inline">Zoom</span>
+    </button>
+
+    <!-- Chuyển đổi chế độ ASCII / Hạt phát sáng -->
+    <button id="modeBtn" class="ctrl-btn flex items-center gap-1.5 rounded-xl border border-sky-400/40 bg-sky-500/15 px-3 py-2 text-xs font-medium text-sky-200 cursor-pointer" title="Chuyển chế độ ASCII / Hạt điểm">
+      <span id="modeBadge" class="mono font-semibold">DOTS</span>
+    </button>
+
+    <!-- Nút đổi mật độ điểm hạt High / Ultra -->
+    <button id="densityBtn" class="ctrl-btn active flex items-center gap-1.5 rounded-xl border border-white/10 px-3 py-2 text-xs font-medium text-slate-200 cursor-pointer" title="Đổi mật độ hạt">
+      <span class="hidden sm:inline text-slate-400">Mật độ:</span>
+      <span id="densityBadge" class="mono font-semibold text-pink-200">HIGH</span>
+    </button>
+
+    <!-- Thanh trượt Zoom thủ công -->
+    <div class="hidden md:flex items-center gap-2 pl-2 ml-1 border-l border-white/10">
+      <span class="text-[10px] text-slate-400 mono">ZOOM</span>
+      <input id="zoomSlider" type="range" min="0.7" max="1.65" step="0.01" value="1.0" class="w-20 accent-pink-400 cursor-pointer" />
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      const canvas = document.getElementById('sceneCanvas');
+      const ctx = canvas.getContext('2d');
+
+      // =========================================================================
+      // 1. CẤU HÌNH MÀN HÌNH KHÓA 2 BƯỚC (GIỮ NGUYÊN)
+      // =========================================================================
+      const DEFAULT_LOCK_CONFIG = {
+        name: 'Nguyễn Thu Trang',
+        passcode: '04082009',
+        hint: 'the day you came into this world',
+        title: 'Bó hoa cho bông hoa đẹp nhất',
+        subtitle: 'Made by HK for "yêu"'
+      };
+      const STORAGE_KEY = 'lily_bouquet_lock_config_v2';
+
+      function loadLockConfig() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) return { ...DEFAULT_LOCK_CONFIG };
+          const parsed = JSON.parse(raw);
+          return {
+            name: (parsed.name || DEFAULT_LOCK_CONFIG.name).trim(),
+            passcode: (parsed.passcode || DEFAULT_LOCK_CONFIG.passcode).replace(/\D/g, '').slice(0, 8) || DEFAULT_LOCK_CONFIG.passcode,
+            hint: parsed.hint !== undefined ? parsed.hint : DEFAULT_LOCK_CONFIG.hint,
+            title: parsed.title || DEFAULT_LOCK_CONFIG.title,
+            subtitle: parsed.subtitle || DEFAULT_LOCK_CONFIG.subtitle
+          };
+        } catch {
+          return { ...DEFAULT_LOCK_CONFIG };
+        }
+      }
+
+      let lockConfig = loadLockConfig();
+
+      // DOM elements
+      const startOverlay = document.getElementById('startOverlay');
+      const lockCard = document.getElementById('lockCard');
+      const lockStepBadge = document.getElementById('lockStepBadge');
+      const lockTitleEl = document.getElementById('lockTitleEl');
+      const lockSubtitleEl = document.getElementById('lockSubtitleEl');
+      const lockHintEl = document.getElementById('lockHintEl');
+      const expectedNameBadge = document.getElementById('expectedNameBadge');
+      const stepName = document.getElementById('stepName');
+      const nameForm = document.getElementById('nameForm');
+      const nameInput = document.getElementById('nameInput');
+      const nameError = document.getElementById('nameError');
+      const stepPasscode = document.getElementById('stepPasscode');
+      const backToNameBtn = document.getElementById('backToNameBtn');
+      const passcodeForm = document.getElementById('passcodeForm');
+      const passcodeInput = document.getElementById('passcodeInput');
+      const passcodeError = document.getElementById('passcodeError');
+      const togglePassBtn = document.getElementById('togglePassBtn');
+      const eyeOpenIcon = document.getElementById('eyeOpenIcon');
+      const eyeClosedIcon = document.getElementById('eyeClosedIcon');
+
+      const editLockModal = document.getElementById('editLockModal');
+      const editLockBtnOverlay = document.getElementById('editLockBtnOverlay');
+      const editLockBtnBar = document.getElementById('editLockBtnBar');
+      const closeEditModalBtn = document.getElementById('closeEditModalBtn');
+      const editLockForm = document.getElementById('editLockForm');
+      const editNameInput = document.getElementById('editNameInput');
+      const editPassInput = document.getElementById('editPassInput');
+      const editHintInput = document.getElementById('editHintInput');
+      const editTitleInput = document.getElementById('editTitleInput');
+      const editSubtitleInput = document.getElementById('editSubtitleInput');
+      const resetLockConfigBtn = document.getElementById('resetLockConfigBtn');
+      const editModalMsg = document.getElementById('editModalMsg');
+
+      const hudBadge = document.getElementById('hudBadge');
+      const phaseDot = document.getElementById('phaseDot');
+      const phaseText = document.getElementById('phaseText');
+      const controlBar = document.getElementById('controlBar');
+      const pauseBtn = document.getElementById('pauseBtn');
+      const pauseIcon = document.getElementById('pauseIcon');
+      const playIcon = document.getElementById('playIcon');
+      const pauseLabel = document.getElementById('pauseLabel');
+      const replayBtn = document.getElementById('replayBtn');
+      const autoRotateBtn = document.getElementById('autoRotateBtn');
+      const autoZoomBtn = document.getElementById('autoZoomBtn');
+      const modeBtn = document.getElementById('modeBtn');
+      const modeBadge = document.getElementById('modeBadge');
+      const densityBtn = document.getElementById('densityBtn');
+      const densityBadge = document.getElementById('densityBadge');
+      const zoomSlider = document.getElementById('zoomSlider');
+
+      function applyLockConfigToUI() {
+        expectedNameBadge.textContent = lockConfig.name;
+        lockHintEl.textContent = lockConfig.hint ? `"${lockConfig.hint}"` : '';
+        lockSubtitleEl.textContent = lockConfig.subtitle;
+        if (lockConfig.title.includes('Lily 3D')) {
+          const parts = lockConfig.title.split('Lily 3D');
+          lockTitleEl.innerHTML = `${parts[0]}<span class="text-transparent bg-clip-text bg-gradient-to-r from-pink-300 via-rose-300 to-sky-300">Lily 3D</span>${parts[1] || ''}`;
+        } else {
+          lockTitleEl.textContent = lockConfig.title;
+        }
+      }
+      applyLockConfigToUI();
+
+      // =========================================================================
+      // 2. HẰNG SỐ & BẢNG MÀU PORT TRỰC TIẾP TỪ lily_bouquet.py
+      // =========================================================================
+      const TAU = Math.PI * 2;
+      const GOLDEN = Math.PI * (3.0 - Math.sqrt(5.0));
+      const SEED = 4;
+
+      const LOOP_SECONDS = 11.0;
+      const START_ANGLE = 30.0;
+      const INTRO_SECONDS = 4.0;
+      const INTRO_FLIGHT = 0.22;
+      const INTRO_TURNS = 1.3;
+      const INTRO_GLOW = 0.14;
+      const BLOOM_START = 0.52;
+      const BLOOM_END = 1.0;
+
+      const LILY_RINGS = [[3, 27.0, 30.0], [6, 70.0, 0.0]];
+      const LILY_LENGTH = 1.22;
+      const PETAL_WIDTH = 0.33;
+      const SEPAL_WIDTH = 0.22;
+      const DEW_PER_PETAL = 4;
+      const ROSE_SIZE = 0.43;
+      const ROSE_CREAM_RATIO = 0.40;
+      const LEAF_COUNT = 26;
+      const BREATH = 0.05;
+
+      const BUTTERFLY_SPAN = 1.35;
+      const BUTTERFLY_FLAPS = 30;
+      const CLOSEUP_LILY = 1;
+      const CLOSEUP_ZOOM = 2.3;
+      const CLOSEUP_TIMES = [0.16, 0.42, 0.62, 0.88];
+      const CLOSEUP_SLOWDOWN = 0.62;
+
+      const CAMERA_TILT = 30.0;
+      const CAMERA_DISTANCE = 17.0;
+      const VIEW_WIDTH = 6.7;
+      const CENTER_HEIGHT = 1.05;
+      const BRIGHTNESS = 1.22;
+      const OUTLINE = 0.55;
+
+      const LILY_WHITE = [255, 242, 248], LILY_PINK = [250, 98, 168], LILY_DEEP = [214, 14, 100];
+      const LILY_SPOT = [122, 0, 44], LILY_THROAT = [190, 216, 84];
+      const PETAL_SHADOW = [236, 128, 184];
+      const FILAMENT_COLOR = [224, 226, 172], ANTHER_COLOR = [164, 60, 16], STIGMA_COLOR = [150, 70, 110];
+      const ROSE_PINK = [244, 150, 150], ROSE_PINK_DARK = [128, 34, 52];
+      const ROSE_CREAM = [250, 230, 188], ROSE_CREAM_DARK = [146, 98, 56];
+      const LEAF_LIGHT = [104, 158, 74], LEAF_DARK = [16, 46, 26];
+      const PAPER_LIGHT = [246, 164, 184], PAPER_DARK = [150, 62, 92];
+      const RIBBON_LIGHT = [255, 236, 226], RIBBON_DARK = [176, 120, 124];
+      const MORPHO_LIGHT = [120, 222, 255], MORPHO_BLUE = [26, 120, 246], MORPHO_EDGE = [22, 34, 84];
+      const DUST_COLOR = [150, 226, 255];
+
+      const EMPTY_M = 0, LILY_M = 1, STAMEN_M = 2, ROSE_M = 3, LEAF_M = 4, PAPER_M = 5, RIBBON_M = 6, WING_M = 7, DEW_M = 8;
+      const TOKENS = [
+        [" ", " ", " "],
+        ["~;", "lily()", "bloom{}lily()"],
+        ["i;", "ij", "01"],
+        ["(;)", "rose()", "rose(){}"],
+        [";,", "leaf;", "leaf()"],
+        [":;", "wrap=", "paper[]="],
+        ["=-", "bow()", "ribbon[]"],
+        ["\\/", "fly()", "morpho{}"],
+        ["o", "o", "@"],
+      ];
+      const SHINE_MAT = [0, 0.13, 0.25, 0.04, 0.12, 0.10, 0.38, 0.30, 0.20];
+      const AMBIENT_MAT = [0, 0.50, 0.54, 0.46, 0.38, 0.60, 0.58, 0.66, 0.62];
+
+      const DOME_CENTER = [0.0, -0.45, 0.0];
+      const vecNorm = (v) => {
+        const l = Math.hypot(v[0], v[1], v[2]) || 1e-9;
+        return [v[0] / l, v[1] / l, v[2] / l];
+      };
+      const KEY_LIGHT = vecNorm([-0.50, 0.68, 0.54]);
+      const RIM_LIGHT = vecNorm([0.80, 0.35, 0.10]);
+
+      // PRNG ổn định (Mulberry32) để seed giống Python
+      function makeRng(seed) {
+        let s = seed >>> 0;
+        const next = () => {
+          s = (s + 0x6D2B79F5) >>> 0;
+          let t = Math.imul(s ^ (s >>> 15), 1 | s);
+          t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+          return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+        };
+        return {
+          random: next,
+          uniform: (a, b) => a + (b - a) * next(),
+          normal: () => {
+            const u = Math.max(1e-7, next()), v = next();
+            return Math.sqrt(-2.0 * Math.log(u)) * Math.cos(TAU * v);
+          }
+        };
+      }
+
+      const clamp = (x, lo, hi) => (x < lo ? lo : x > hi ? hi : x);
+      const smoothstep = (lo, hi, x) => {
+        const t = clamp((x - lo) / (hi - lo), 0.0, 1.0);
+        return t * t * (3.0 - 2.0 * t);
+      };
+      const mixRgb = (a, b, t) => [
+        a[0] + (b[0] - a[0]) * t,
+        a[1] + (b[1] - a[1]) * t,
+        a[2] + (b[2] - a[2]) * t
+      ];
+      const dot3 = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+      const cross3 = (a, b) => [
+        a[1] * b[2] - a[2] * b[1],
+        a[2] * b[0] - a[0] * b[2],
+        a[0] * b[1] - a[1] * b[0]
+      ];
+      const interp1 = (x, xp, fp) => {
+        if (x <= xp[0]) return fp[0];
+        const last = xp.length - 1;
+        if (x >= xp[last]) return fp[last];
+        for (let i = 0; i < last; i++) {
+          if (x <= xp[i + 1]) {
+            const t = (x - xp[i]) / (xp[i + 1] - xp[i]);
+            return fp[i] + (fp[i + 1] - fp[i]) * t;
+          }
+        }
+        return fp[last];
+      };
+      const direction = (polar, azimuth) => [
+        Math.sin(polar) * Math.sin(azimuth),
+        Math.cos(polar),
+        Math.sin(polar) * Math.cos(azimuth)
+      ];
+      function flowerFrame(axis, spin) {
+        const ref = Math.abs(axis[1]) > 0.9 ? [0, 0, 1] : [0, 1, 0];
+        const side = vecNorm(cross3(ref, axis));
+        const other = cross3(side, axis);
+        const c = Math.cos(spin), s = Math.sin(spin);
+        return [
+          [c * side[0] + s * other[0], c * side[1] + s * other[1], c * side[2] + s * other[2]],
+          [axis[0], axis[1], axis[2]],
+          [c * other[0] - s * side[0], c * other[1] - s * side[1], c * other[2] - s * side[2]]
+        ];
+      }
+      function bezierPoint(p, t) {
+        const u = 1 - t;
+        const w0 = u * u * u, w1 = 3 * t * u * u, w2 = 3 * t * t * u, w3 = t * t * t;
+        return [
+          w0 * p[0][0] + w1 * p[1][0] + w2 * p[2][0] + w3 * p[3][0],
+          w0 * p[0][1] + w1 * p[1][1] + w2 * p[2][1] + w3 * p[3][1],
+          w0 * p[0][2] + w1 * p[1][2] + w2 * p[2][2] + w3 * p[3][2]
+        ];
+      }
+      const mulFrame = (v, f) => [
+        v[0] * f[0][0] + v[1] * f[1][0] + v[2] * f[2][0],
+        v[0] * f[0][1] + v[1] * f[1][1] + v[2] * f[2][1],
+        v[0] * f[0][2] + v[1] * f[1][2] + v[2] * f[2][2]
+      ];
+      function matMul3(a, b) {
+        const out = [[0, 0, 0], [0, 0, 0], [0, 0, 0]];
+        for (let i = 0; i < 3; i++) {
+          for (let j = 0; j < 3; j++) {
+            out[i][j] = a[i][0] * b[0][j] + a[i][1] * b[1][j] + a[i][2] * b[2][j];
+          }
+        }
+        return out;
+      }
+
+      // =========================================================================
+      // 3. CỔNG HIỂN THỊ & TRẠNG THÁI
+      // =========================================================================
+      let width = window.innerWidth;
+      let height = window.innerHeight;
+      let dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+      const state = {
+        started: false,
+        paused: false,
+        seconds: 0,
+        lastFrame: 0,
+        renderMode: 'dots',
+        density: 'high',       // 'high' | 'ultra'
+        autoRotate: true,
+        autoZoom: true,
+        manualYaw: 0,
+        manualTilt: 0,
+        userZoom: 1.0,
+        isDragging: false,
+        lastPointerX: 0,
+        lastPointerY: 0
+      };
+
+      // Mạng lưới ô ký tự ASCII (Cell Z-buffer giống Painter/Scene trong Python)
+      let cellW = 8, cellH = 9, cols = 0, rows = 0;
+      let nearBuf = new Float32Array(0);
+      let rBuf = new Float32Array(0);
+      let gBuf = new Float32Array(0);
+      let bBuf = new Float32Array(0);
+      let cntBuf = new Uint16Array(0);
+      let matBuf = new Uint8Array(0);
+      let sparkBuf = new Float32Array(0);
+      let imgData = null;
+      let imgU32 = null;
+
+      function updateGridSize() {
+        width = window.innerWidth;
+        height = window.innerHeight;
+        dpr = Math.min(window.devicePixelRatio || 1, 2);
+        canvas.width = Math.floor(width * dpr);
+        canvas.height = Math.floor(height * dpr);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+        if (state.renderMode === 'dots') {
+          // Dùng buffer pixel siêu nhanh (ImageData) để vừa nét vừa mượt 60fps
+          cellH = state.density === 'ultra' ? 2 : 3;
+          cellW = cellH;
+        } else {
+          // Chế độ ASCII giữ cỡ ô đủ lớn để ký tự sắc nét
+          const baseSize = state.density === 'ultra' ? 9 : 11;
+          const scale = Math.max(0.9, Math.min(1.3, width / 960));
+          cellH = Math.max(9, Math.round(baseSize * scale));
+          cellW = Math.max(6, Math.round(baseSize * scale * 0.66));
+        }
+        cols = Math.ceil(width / cellW);
+        rows = Math.ceil(height / cellH);
+        const total = cols * rows;
+        nearBuf = new Float32Array(total);
+        rBuf = new Float32Array(total);
+        gBuf = new Float32Array(total);
+        bBuf = new Float32Array(total);
+        cntBuf = new Uint16Array(total);
+        matBuf = new Uint8Array(total);
+        sparkBuf = new Float32Array(total);
+        imgData = ctx.createImageData(canvas.width, canvas.height);
+        imgU32 = new Uint32Array(imgData.data.buffer);
+      }
+      window.addEventListener('resize', updateGridSize);
+      updateGridSize();
+
+      // =========================================================================
+      // 4. DỰNG HÌNH HỌC 3D GỐC TỪ lily_bouquet.py
+      // =========================================================================
+      // Lưu các điểm cố định (giấy, nơ, lá, hoa hồng) vào TypedArray phẳng để chạy siêu nhanh
+      let fxPos = [], fxNrm = [], fxCol = [], fxMat = [], fxArrive = [];
+      let lilyDefs = [];
+      let lilyPts = [];       // [{lily, k, s, across, lift, tiltV, tiltS, col, mat, arrive}]
+      let stamenTemplate = []; // [{pos, nrm, col}]
+      let bflyWing = [];      // [{x, z, col}]
+      let bflyBody = [];      // [{pos, nrm, col}]
+      let introTrail = [];    // [[x, y], ...]
+      let introDots = [];     // [{srcType, idx, arrive, startX, startY, driftX, driftY}]
+
+      function pushFixed(pos, nrm, col, mat) {
+        fxPos.push(pos[0], pos[1], pos[2]);
+        fxNrm.push(nrm[0], nrm[1], nrm[2]);
+        fxCol.push(col[0], col[1], col[2]);
+        fxMat.push(mat);
+        const climb = clamp((pos[1] + 5.2) / 7.0, 0, 1);
+        const arrive = (mat === PAPER_M || mat === RIBBON_M) ? 0.70 * climb : 0.05 + 0.80 * climb;
+        fxArrive.push(arrive);
+      }
+
+      function arrange() {
+        const rng = makeRng(SEED);
+        const lilies = [];
+        for (const [count, polar, turn] of LILY_RINGS) {
+          for (let k = 0; k < count; k++) {
+            lilies.push(direction(
+              (polar + rng.uniform(-3, 3)) * Math.PI / 180,
+              TAU * k / count + (turn + rng.uniform(-4, 4)) * Math.PI / 180
+            ));
+          }
+        }
+        const roses = [];
+        const cosMinLily = Math.cos(0.30);
+        const cosMinRose = Math.cos(0.42);
+        const cosPolarMax = Math.cos(93.0 * Math.PI / 180);
+        for (let i = 0; i < 4500 && roses.length < 28; i++) {
+          const spot = vecNorm([rng.normal(), rng.normal(), rng.normal()]);
+          if (spot[1] <= cosPolarMax) continue;
+          let ok = true;
+          for (const l of lilies) if (dot3(spot, l) >= cosMinLily) { ok = false; break; }
+          if (!ok) continue;
+          for (const r of roses) if (dot3(spot, r) >= cosMinRose) { ok = false; break; }
+          if (ok) roses.push(spot);
+        }
+        return { lilies, roses };
+      }
+
+      function buildRoseJS(axis, light, dark, spin, spacing, lilyDirs) {
+        const frame = flowerFrame(axis, spin);
+        const origin = [
+          DOME_CENTER[0] + axis[0] * 1.60,
+          DOME_CENTER[1] + axis[1] * 1.60,
+          DOME_CENTER[2] + axis[2] * 1.60
+        ];
+        const petals = 17;
+        for (let k = 0; k < petals; k++) {
+          const q = k / (petals - 1);
+          const reach = ROSE_SIZE * (0.95 + 0.22 * q);
+          const span = 1.35 - 0.50 * q;
+          const ns = Math.max(4, Math.floor(0.75 * reach / spacing));
+          const nu = Math.max(4, Math.floor(2 * span * ROSE_SIZE * (0.25 + 0.75 * q) / spacing));
+          const lean = (3 + 62 * Math.pow(q, 1.15)) * Math.PI / 180;
+          const sinL = Math.sin(lean), cosL = Math.cos(lean);
+          for (let i = 0; i < ns; i++) {
+            const s = 0.25 + 0.75 * (i / Math.max(1, ns - 1));
+            const curl = 0.55 * q * smoothstep(0.62, 1.0, s);
+            const toneBase = smoothstep(0.62, 1.0, s) * (0.85 + 0.15 * q) + 0.08 * Math.sin(k * 2.1);
+            const baseCol = mixRgb(dark, light, clamp(toneBase, 0, 1));
+            for (let j = 0; j < nu; j++) {
+              const u = -1 + 2 * (j / Math.max(1, nu - 1));
+              const edge = 1.0 - 0.20 * Math.pow(Math.abs(u), 2.6);
+              const radius = 0.035 + 0.11 * q + reach * s * edge * sinL * 0.80 + 0.11 * curl + 0.03 * u * (1 - 0.4 * q);
+              const height = reach * s * edge * cosL * (1.0 - 0.12 * q) - 0.09 * curl + 0.06 * (1 - q);
+              const angle = GOLDEN * k + u * span;
+              const local = [radius * Math.cos(angle), height, radius * Math.sin(angle)];
+              const world = mulFrame(local, frame);
+              const pos = [origin[0] + world[0], origin[1] + world[1], origin[2] + world[2]];
+              const dirFromCenter = vecNorm([pos[0] - DOME_CENTER[0], pos[1] - DOME_CENTER[1], pos[2] - DOME_CENTER[2]]);
+              let cover = -1;
+              for (const ld of lilyDirs) { const d = dot3(dirFromCenter, ld); if (d > cover) cover = d; }
+              const f1 = 1.0 - 0.28 * smoothstep(Math.cos(0.50), Math.cos(0.18), cover);
+              const f2 = 1.0 - 0.45 * smoothstep(0.70, 1.22, radius / ROSE_SIZE);
+              const col = [baseCol[0] * f1 * f2, baseCol[1] * f1 * f2, baseCol[2] * f1 * f2];
+              const nrm = vecNorm(mulFrame([Math.cos(angle) * cosL, sinL, Math.sin(angle) * cosL], frame));
+              pushFixed(pos, nrm, col, ROSE_M);
+            }
+          }
+        }
+      }
+
+      function buildLeavesJS(rng, spacing, roseDirs, lilyDirs) {
+        const count = Math.floor(TAU * 2 * 1.56 * 1.56 / Math.pow(1.4 * spacing, 2));
+        for (let i = 0; i < count; i++) {
+          const h = 1.0 - 2.0 * (i + 0.5) / count;
+          if (h <= -0.37) continue;
+          const turn = GOLDEN * i, ring = Math.sqrt(1.0 - h * h);
+          const d = [ring * Math.sin(turn), h, ring * Math.cos(turn)];
+          const az = Math.atan2(d[0], d[2]), pol = Math.acos(clamp(d[1], -1, 1));
+          const tone = 0.28 + 0.22 * Math.sin(9 * turn + 14 * pol) * Math.sin(17 * pol - 4 * turn);
+          const c = mixRgb(LEAF_DARK, LEAF_LIGHT, clamp(tone, 0, 1));
+          pushFixed(
+            [DOME_CENTER[0] + d[0] * 1.56, DOME_CENTER[1] + d[1] * 1.56, DOME_CENTER[2] + d[2] * 1.56],
+            d, [c[0] * 0.6, c[1] * 0.6, c[2] * 0.6], LEAF_M
+          );
+        }
+        const cosBlock = Math.cos(0.36);
+        for (let k = 0; k < LEAF_COUNT; k++) {
+          const azimuth = TAU * (k + rng.uniform(-0.3, 0.3)) / LEAF_COUNT;
+          const axis = direction(rng.uniform(58, 86) * Math.PI / 180, azimuth);
+          let blocked = false;
+          for (const ld of lilyDirs) if (dot3(ld, axis) > cosBlock) { blocked = true; break; }
+          if (blocked) continue;
+          let side = vecNorm(cross3(axis, [0, 1, 0]));
+          const bx = cross3(axis, side);
+          const jitter = rng.uniform(-0.5, 0.5);
+          side = vecNorm([side[0] + jitter * bx[0], side[1] + jitter * bx[1], side[2] + jitter * bx[2]]);
+          const back = cross3(side, axis);
+          const len = rng.uniform(0.95, 1.25), wid = rng.uniform(0.13, 0.19);
+          const ns = Math.max(7, Math.floor(len / spacing));
+          const nv = Math.max(4, Math.floor(2 * wid / spacing));
+          const toneJit = rng.uniform(-0.1, 0.1);
+          for (let i = 0; i < ns; i++) {
+            const s = i / (ns - 1);
+            const w = wid * Math.pow(Math.sin(Math.PI * Math.pow(s, 0.8)), 0.8);
+            for (let j = 0; j < nv; j++) {
+              const v = -1 + 2 * (j / (nv - 1));
+              const lift = 0.22 * s * s + 0.05 * Math.abs(v);
+              const pos = [
+                DOME_CENTER[0] + axis[0] * (1.45 + len * s) + side[0] * w * v + back[0] * lift,
+                DOME_CENTER[1] + axis[1] * (1.45 + len * s) + side[1] * w * v + back[1] * lift,
+                DOME_CENTER[2] + axis[2] * (1.45 + len * s) + side[2] * w * v + back[2] * lift
+              ];
+              const tone = clamp(0.35 + 0.45 * s - 0.35 * Math.exp(-Math.pow(v / 0.22, 2)) + toneJit, 0, 1);
+              pushFixed(pos, back, mixRgb(LEAF_DARK, LEAF_LIGHT, tone), LEAF_M);
+            }
+          }
+        }
+      }
+
+      function buildPaperJS(spacing) {
+        const stops = [0.0, 0.10, 0.16, 0.50, 0.78, 1.0, 1.2];
+        const radii = [0.95, 0.42, 0.36, 1.34, 2.16, 2.76, 3.18];
+        const heights = [-5.15, -4.42, -4.10, -2.10, -0.80, 0.02, 0.52];
+        const layers = [[5, 0.2, 0.0], [6, 0.75, 0.09]];
+        for (let layer = 0; layer < 2; layer++) {
+          const [corners, turn, gap] = layers[layer];
+          const na = Math.max(48, Math.floor(TAU * 2.5 / spacing));
+          const ns = Math.max(36, Math.floor(6.4 / spacing));
+          for (let i = 0; i < ns; i++) {
+            const s = i / (ns - 1);
+            for (let j = 0; j < na; j++) {
+              const a = TAU * j / na;
+              const wedge = Math.abs(((a / TAU * corners + turn) % 1.0) * 2 - 1);
+              const q = s * (0.84 + (0.25 - 0.05 * layer) * Math.pow(wedge, 1.2));
+              const fold = Math.sin(a * corners * 3 + 1.4 * layer) + 0.5 * Math.sin(a * corners * 5 + 2.0);
+              let r = interp1(q, stops, radii) + gap * smoothstep(0.2, 0.8, q);
+              r *= (1 + 0.040 * fold * smoothstep(0.02, 0.35, q) * (1 - 0.45 * q) + 0.05 * fold * smoothstep(0.12, 0.0, q));
+              const y = interp1(q, stops, heights) - 0.10 * layer * smoothstep(0.3, 0.9, q);
+              const tone = 0.62 + 0.10 * fold + 0.22 * smoothstep(0.35, 1.0, s) - 0.45 * Math.exp(-Math.pow((q - 0.14) / 0.06, 2));
+              let col = mixRgb(PAPER_DARK, PAPER_LIGHT, clamp(tone, 0, 1));
+              col = mixRgb(col, [255, 226, 232], 0.75 * smoothstep(0.975, 0.99, s));
+              const nrm = vecNorm([Math.sin(a), 0.32, Math.cos(a)]);
+              pushFixed([r * Math.sin(a), y, r * Math.cos(a)], nrm, col, PAPER_M);
+            }
+          }
+        }
+      }
+
+      function buildRibbonJS(spacing) {
+        const na = Math.floor(TAU * 0.5 / spacing);
+        const nh = Math.max(6, Math.floor(0.34 / spacing));
+        for (let i = 0; i < nh; i++) {
+          const h = -1 + 2 * (i / (nh - 1));
+          const r = 0.44 + 0.03 * Math.cos(h * 2.5);
+          const tone = 0.80 + 0.2 * Math.sin(h * 9);
+          const col = mixRgb(RIBBON_DARK, RIBBON_LIGHT, clamp(tone, 0, 1));
+          for (let j = 0; j < na; j++) {
+            const a = TAU * j / na;
+            pushFixed([r * Math.sin(a), -4.22 + 0.17 * h, r * Math.cos(a)], [Math.sin(a), 0, Math.cos(a)], col, RIBBON_M);
+          }
+        }
+        const front = [0.0, -4.20, 0.52];
+        for (const sign of [-1, 1]) {
+          const loopP = [[0, 0, 0], [sign * 0.85, 0.80, 0.16], [sign * 1.45, -0.25, 0.20], [0, 0, 0.10]];
+          const tailP = [[0, 0, 0.05], [sign * 0.20, -0.35, 0.22], [sign * 0.28, -0.75, 0.20], [sign * 0.62, -1.22, 0.30]];
+          for (const [ctrl, wid, isLoop] of [[loopP, 0.17, true], [tailP, 0.13, false]]) {
+            const n = isLoop ? 46 : 30;
+            const nv = 6;
+            for (let i = 0; i < n; i++) {
+              const t = i / (n - 1);
+              const c = bezierPoint(ctrl, t);
+              const c2 = bezierPoint(ctrl, Math.min(1, t + 0.02));
+              const tan = vecNorm([c2[0] - c[0], c2[1] - c[1], c2[2] - c[2]]);
+              const flat = vecNorm(cross3(tan, [0, 0, 1]));
+              const across = vecNorm([0.75 * flat[0], 0.75 * flat[1], 0.75 * flat[2] + 0.66]);
+              const nrm = vecNorm(cross3(tan, across));
+              const pinch = isLoop ? smoothstep(1.0, 0.7, t) : 1.0;
+              const w = wid * (0.35 + 0.65 * smoothstep(0, 0.3, t) * pinch);
+              for (let j = 0; j < nv; j++) {
+                const v = -1 + 2 * (j / (nv - 1));
+                const tone = clamp(0.55 + 0.45 * Math.abs(v) + 0.2 * Math.sin(5 * t), 0, 1);
+                pushFixed(
+                  [front[0] + c[0] + across[0] * w * v, front[1] + c[1] + across[1] * w * v, front[2] + c[2] + across[2] * w * v],
+                  nrm, mixRgb(RIBBON_DARK, RIBBON_LIGHT, tone), RIBBON_M
+                );
+              }
+            }
+          }
+        }
+        const rngBall = makeRng(1);
+        for (let i = 0; i < 240; i++) {
+          const b = vecNorm([rngBall.normal(), rngBall.normal(), rngBall.normal()]);
+          pushFixed([front[0] + b[0] * 0.13, front[1] + b[1] * 0.15, front[2] + 0.08 + b[2] * 0.11], b, RIBBON_LIGHT, RIBBON_M);
+        }
+      }
+
+      function lilySurface(s, v, widthP, wavePhase) {
+        const shape = Math.pow(Math.max(Math.sin(Math.PI * Math.pow(0.07 + 0.93 * s, 0.95)), 0.0), 0.80);
+        const wave = 17 * s + wavePhase + 1.2 * Math.sign(v);
+        let lift = (0.17 * v * v - 0.055 * Math.exp(-Math.pow(v / 0.16, 2))) * shape * widthP / 0.29;
+        lift += 0.050 * Math.sin(wave) * Math.pow(Math.abs(v), 2.5) * shape;
+        const tiltV = -(0.80 * v + 0.55 * Math.sign(v) * Math.exp(-Math.pow((Math.abs(v) - 0.12) / 0.14, 2)) + 0.10 * Math.sin(v * 30.0) * (1 - v * v));
+        const tiltS = -0.48 * Math.cos(wave) * Math.pow(Math.abs(v), 2.5);
+        return { shape, lift, tiltV, tiltS };
+      }
+
+      function lilyPetalColor(s, v) {
+        const edge = 0.80 + 0.06 * Math.sin(23 * s + 2.0 * Math.sign(v)) - 0.22 * smoothstep(0.55, 1.0, s);
+        const blush = smoothstep(edge + 0.14, edge - 0.40, Math.abs(v)) * (0.25 + 0.75 * smoothstep(1.04, 0.62, s));
+        let col = mixRgb(LILY_WHITE, LILY_PINK, blush);
+        const heart = Math.exp(-Math.pow(v / (0.46 - 0.22 * s), 2)) * smoothstep(1.02, 0.50, s);
+        col = mixRgb(col, LILY_DEEP, 0.80 * heart);
+        const vein = 0.5 + 0.5 * Math.cos(v * 30.0 * (1.0 - 0.15 * s));
+        col = mixRgb(col, LILY_DEEP, 0.20 * vein * vein * vein * blush);
+        const rib = Math.exp(-Math.pow(v / 0.055, 2)) * smoothstep(0.95, 0.60, s);
+        col = mixRgb(col, LILY_WHITE, 0.28 * rib);
+        const nectar = smoothstep(0.30, 0.12, s) * Math.exp(-Math.pow(v / 0.30, 2));
+        col = mixRgb(col, LILY_WHITE, 0.55 * smoothstep(0.26, 0.10, s));
+        col = mixRgb(col, LILY_THROAT, nectar);
+        const baseShade = 0.60 + 0.40 * smoothstep(0.0, 0.20, s);
+        return [col[0] * baseShade, col[1] * baseShade, col[2] * baseShade];
+      }
+
+      function buildLiliesJS(axes, spacing) {
+        const rng = makeRng(SEED + 2);
+        lilyDefs = [];
+        lilyPts = [];
+        for (let l = 0; l < axes.length; l++) {
+          const axis = axes[l];
+          const frame = flowerFrame(axis, rng.uniform(0, TAU));
+          const origin = [
+            DOME_CENTER[0] + axis[0] * 1.80,
+            DOME_CENTER[1] + axis[1] * 1.80,
+            DOME_CENTER[2] + axis[2] * 1.80
+          ];
+          const size = rng.uniform(0.95, 1.06);
+          const offset = rng.uniform(0, TAU);
+          lilyDefs.push({ axis, frame, origin, size, offset });
+
+          const climb = clamp((origin[1] + 5.2) / 7.0, 0, 1);
+          const arrive = 0.02 + 0.80 * climb;
+
+          for (let k = 0; k < 6; k++) {
+            const kind = k % 2;
+            const wid = kind ? SEPAL_WIDTH : PETAL_WIDTH;
+            const wavePhase = rng.uniform(0, TAU);
+            const phi = TAU * k / 6;
+            const cPhi = Math.cos(phi), sPhi = Math.sin(phi);
+            const freckles = kind ? 26 : 38;
+            const fList = [];
+            for (let f = 0; f < freckles; f++) {
+              fList.push([0.16 + 0.48 * Math.pow(rng.random(), 0.9), rng.uniform(-0.70, 0.70), rng.uniform(0.010, 0.018)]);
+            }
+            const ns = Math.max(14, Math.floor(LILY_LENGTH / spacing));
+            const nv = Math.max(6, Math.floor(2 * wid / spacing));
+            for (let i = 0; i < ns; i++) {
+              const s = i / (ns - 1);
+              for (let j = 0; j < nv; j++) {
+                const v = -1 + 2 * (j / (nv - 1));
+                const surf = lilySurface(s, v, wid, wavePhase);
+                let col = lilyPetalColor(s, v);
+                let lift = surf.lift, tiltV = surf.tiltV, tiltS = surf.tiltS;
+                let maxPeak = 0, bestDs = 0, bestDv = 0, bestSz = 1;
+                for (let f = 0; f < freckles; f++) {
+                  const ds = (s - fList[f][0]) * LILY_LENGTH / 1.5;
+                  const dv = (v - fList[f][1]) * wid;
+                  const sz = fList[f][2];
+                  const bump = Math.exp(-(ds * ds + dv * dv) / (sz * sz));
+                  if (bump > maxPeak) { maxPeak = bump; bestDs = ds; bestDv = dv; bestSz = sz; }
+                }
+                if (maxPeak > 0.04) {
+                  lift += 0.014 * maxPeak;
+                  tiltV += 0.9 * maxPeak * bestDv / bestSz;
+                  tiltS += 0.9 * maxPeak * bestDs / bestSz;
+                  col = mixRgb(col, LILY_SPOT, 0.92 * Math.min(1.25 * maxPeak, 1.0));
+                }
+                lilyPts.push({ l, kind, s, cPhi, sPhi, across: v * surf.shape * wid, lift, tiltV, tiltS, col, mat: LILY_M, arrive });
+              }
+            }
+            // Giọt sương trên cánh Lily
+            for (let d = 0; d < DEW_PER_PETAL; d++) {
+              const atS = rng.uniform(0.34, 0.90), atV = rng.uniform(-0.75, 0.75), rad = rng.uniform(0.018, 0.036);
+              const surf = lilySurface(atS, atV, wid, wavePhase);
+              const baseCol = lilyPetalColor(atS, atV);
+              for (let a = -1; a <= 1; a++) {
+                for (let b = -1; b <= 1; b++) {
+                  if (Math.hypot(a, b) > 1.05) continue;
+                  const dome = Math.sqrt(Math.max(1 - (a * a + b * b) * 0.5, 0));
+                  const dc = mixRgb(baseCol, [255, 250, 255], 0.12 + 0.50 * smoothstep(0.2, 1.0, -a * 0.7));
+                  lilyPts.push({
+                    l, kind, s: clamp(atS + a * rad * 0.7 / LILY_LENGTH, 0, 1), cPhi, sPhi,
+                    across: atV * surf.shape * wid + b * rad * 0.7,
+                    lift: surf.lift + 0.008 + 0.75 * rad * dome,
+                    tiltV: 1.1 * b, tiltS: 1.1 * a,
+                    col: [dc[0] * (0.74 + 0.26 * dome), dc[1] * (0.74 + 0.26 * dome), dc[2] * (0.74 + 0.26 * dome)],
+                    mat: DEW_M, arrive
+                  });
+                }
+              }
+            }
+          }
+        }
+
+        // Nhụy hoa Lily mẫu
+        stamenTemplate = [];
+        for (let k = 0; k < 7; k++) {
+          const angle = TAU * (k + 0.5) / 6;
+          const isPistil = k === 6;
+          const out = [Math.cos(angle), 0, Math.sin(angle)];
+          const reach = isPistil ? 0.90 : 0.72;
+          const spread = isPistil ? 0.14 : 0.46;
+          const ctrl = [
+            [0, 0.05, 0],
+            [out[0] * 0.17 * spread, reach * 0.4, out[2] * 0.17 * spread],
+            [out[0] * 0.38 * spread, reach * 0.8, out[2] * 0.38 * spread],
+            [out[0] * spread, reach, out[2] * spread]
+          ];
+          for (let i = 0; i < 14; i++) {
+            const p = bezierPoint(ctrl, i / 13);
+            stamenTemplate.push({ pos: p, nrm: [out[0], 0.3, out[2]], col: FILAMENT_COLOR });
+          }
+          const tip = ctrl[3];
+          if (isPistil) {
+            const rngP = makeRng(2);
+            for (let i = 0; i < 36; i++) {
+              const b = vecNorm([rngP.normal(), rngP.normal(), rngP.normal()]);
+              stamenTemplate.push({ pos: [tip[0] + b[0] * 0.055, tip[1] + b[1] * 0.035, tip[2] + b[2] * 0.055], nrm: b, col: STIGMA_COLOR });
+            }
+          } else {
+            const tangent = cross3([0, 1, 0], out);
+            for (let i = 0; i < 11; i++) {
+              const al = -1 + 2 * (i / 10);
+              stamenTemplate.push({
+                pos: [tip[0] + 0.10 * al * tangent[0], tip[1] - 0.03 * al * al, tip[2] + 0.10 * al * tangent[2]],
+                nrm: [0, 1, 0], col: ANTHER_COLOR
+              });
+            }
+          }
+        }
+      }
+
+      // Bướm xanh Morpho gốc từ Python
+      function buildButterflyJS(spacing) {
+        bflyWing = [];
+        bflyBody = [];
+        const half = BUTTERFLY_SPAN / 2;
+        const step = spacing * 0.9 / half;
+        const fA = [-12, 2, 22, 42, 58, 72], fR = [0.40, 0.74, 0.96, 1.08, 0.80, 0.0];
+        const hA = [-84, -70, -48, -28, -8, 6], hR = [0.0, 0.55, 0.80, 0.80, 0.66, 0.0];
+        for (let gx = step; gx < 1.1; gx += step) {
+          for (let gz = -1.1; gz < 1.1; gz += step) {
+            const r = Math.hypot(gx, gz);
+            const a = Math.atan2(gz, gx) * 180 / Math.PI;
+            const limit = Math.max(interp1(a, fA, fR), interp1(a, hA, hR));
+            if (r >= limit) continue;
+            const q = r / limit;
+            let col = mixRgb(MORPHO_LIGHT, MORPHO_BLUE, smoothstep(0.10, 0.62, q));
+            col = mixRgb(col, MORPHO_EDGE, smoothstep(0.80, 0.88, q));
+            if (Math.sin(a * 0.42) > 0.75) col = mixRgb(col, [230, 240, 255], smoothstep(0.90, 0.93, q));
+            bflyWing.push({ x: gx * half, z: gz * half, col });
+          }
+        }
+        for (let i = 0; i < 16; i++) {
+          const t = -0.52 + (i / 15) * 0.98;
+          bflyBody.push({ pos: [0, 0.02, t * half], nrm: [0, 1, 0], col: [92, 70, 62] });
+        }
+        for (const sgn of [-1, 1]) {
+          for (let i = 0; i < 8; i++) {
+            const t = i / 7;
+            bflyBody.push({ pos: [sgn * 0.24 * t * half, (0.03 + 0.13 * t) * half, (0.42 + 0.38 * t) * half], nrm: [0, 1, 0], col: [92, 70, 62] });
+          }
+        }
+      }
+
+      function butterflyPath(sec) {
+        const phase = TAU * sec / LOOP_SECONDS;
+        const early = INTRO_SECONDS > 0 ? Math.max(0.0, -sec / INTRO_SECONDS) : 0.0;
+        const orbit = phase - TAU * INTRO_TURNS * Math.pow(early, 1.6);
+        const h = 2.15 + 0.28 * Math.sin(2 * phase + 0.6) + 0.10 * Math.sin(5 * phase);
+        return [
+          2.30 * Math.sin(orbit) - 5.0 * Math.pow(early, 7),
+          h - 6.6 * Math.pow(early, 1.4),
+          (1.9 + 0.5 * early) * Math.cos(orbit)
+        ];
+      }
+
+      function buildIntroDots() {
+        const rng = makeRng(5);
+        introTrail = [];
+        for (let i = 0; i < 120; i++) {
+          introTrail.push(butterflyPath(((i / 119) - 1.0) * INTRO_SECONDS));
+        }
+        introDots = [];
+        const dotCount = state.density === 'ultra' ? 2200 : 1200;
+        for (let i = 0; i < dotCount; i++) {
+          const isLily = rng.random() < 0.55;
+          const idx = isLily
+            ? Math.floor(rng.random() * Math.max(1, lilyPts.length))
+            : Math.floor(rng.random() * Math.max(1, fxMat.length));
+          const baseArrive = isLily ? (lilyPts[idx]?.arrive ?? 0.5) : (fxArrive[idx] ?? 0.5);
+          const arrive = INTRO_FLIGHT + clamp(baseArrive + rng.uniform(-0.03, 0.03), 0, 1) * (0.98 - INTRO_FLIGHT);
+          const launch = clamp(arrive - INTRO_FLIGHT, 0, 1);
+          const ti = Math.min(introTrail.length - 1, Math.floor(launch * (introTrail.length - 1)));
+          introDots.push({
+            isLily, idx, arrive,
+            start3: introTrail[ti],
+            jitterX: rng.normal() * 0.022,
+            jitterY: rng.normal() * 0.022,
+            driftX: rng.normal() * 0.10,
+            driftY: rng.uniform(0.02, 0.16)
+          });
+        }
+      }
+
+      function buildBouquet() {
+        fxPos = []; fxNrm = []; fxCol = []; fxMat = []; fxArrive = [];
+        const spacing = state.density === 'ultra' ? 0.042 : 0.056;
+        const { lilies, roses } = arrange();
+        const rng = makeRng(SEED + 1);
+        buildPaperJS(spacing * 1.45);
+        buildRibbonJS(spacing * 1.15);
+        buildLeavesJS(rng, spacing * 1.15, roses, lilies);
+        for (const axis of roses) {
+          const cream = rng.random() < ROSE_CREAM_RATIO;
+          buildRoseJS(axis, cream ? ROSE_CREAM : ROSE_PINK, cream ? ROSE_CREAM_DARK : ROSE_PINK_DARK, rng.uniform(0, TAU), spacing * 1.1, lilies);
+        }
+        buildLiliesJS(lilies, spacing);
+        buildButterflyJS(spacing * 1.25);
+        buildIntroDots();
+      }
+      buildBouquet();
+
+      // =========================================================================
+      // 5. CHIẾU SÁNG & VẼ LƯỚI ASCII (PORT TỪ Scene._shade & Painter.draw)
+      // =========================================================================
+      const LILY_STEPS = 120;
+      const LILY_KNOTS = [0, 0.2, 0.4, 0.6, 0.8, 1.0];
+      const LILY_CLOSED = [24, 14, 4, -4, -10, -15];
+      const LILY_OPEN_0 = [22, 38, 56, 76, 108, 158];
+      const LILY_OPEN_1 = [26, 43, 64, 88, 124, 176];
+
+      function computeLilyCurves(bloomArr) {
+        const step = LILY_LENGTH / LILY_STEPS;
+        return bloomArr.map((bl) => {
+          return [LILY_OPEN_0, LILY_OPEN_1].map((openK) => {
+            const sinA = new Float32Array(LILY_STEPS + 1);
+            const cosA = new Float32Array(LILY_STEPS + 1);
+            const rA = new Float32Array(LILY_STEPS + 1);
+            const hA = new Float32Array(LILY_STEPS + 1);
+            let r = 0.05, h = 0.0;
+            for (let i = 0; i <= LILY_STEPS; i++) {
+              const s = i / LILY_STEPS;
+              const cVal = interp1(s, LILY_KNOTS, LILY_CLOSED);
+              const oVal = interp1(s, LILY_KNOTS, openK);
+              const deg = cVal + (oVal - cVal) * bl;
+              const rad = deg * Math.PI / 180;
+              const sn = Math.sin(rad), cs = Math.cos(rad);
+              sinA[i] = sn; cosA[i] = cs;
+              r += sn * step;
+              h += cs * step;
+              rA[i] = Math.max(r, 0.01);
+              hA[i] = h;
+            }
+            return { sinA, cosA, rA, hA };
+          });
+        });
+      }
+
+      function updateHUD(t, degYaw, bloomMean, letters) {
+        if (!phaseText || !phaseDot) return;
+        if (t < 1.0) {
+          phaseDot.style.background = '#38bdf8';
+          phaseDot.style.boxShadow = '0 0 8px #38bdf8';
+          phaseText.textContent = `intro: ${Math.round(t * 100)}%  |  morpho_butterfly()`;
+        } else {
+          phaseDot.style.background = '#f472b6';
+          phaseDot.style.boxShadow = '0 0 8px #f472b6';
+          const rot = ((degYaw % 360) + 360) % 360;
+          phaseText.textContent = `rot ${rot.toFixed(1)}°  |  bloom ${Math.round(bloomMean * 100)}%  |  pts ${letters.toLocaleString()}`;
+        }
+      }
+
+      function plotPoint(px, py, pz, nx, ny, nz, baseCol, mat, focal, zoom, panX, panY, cx, cy, freshGlow) {
+        const depth = CAMERA_DISTANCE - pz;
+        if (depth <= 0.5) return;
+        const scale = focal * zoom / depth;
+        const sx = cx + scale * (px - panX);
+        const sy = cy - scale * (py - panY);
+        const col = Math.floor(sx / cellW);
+        const row = Math.floor(sy / cellH);
+        if (col < 0 || col >= cols || row < 0 || row >= rows) return;
+        const idx = row * cols + col;
+        if (depth > nearBuf[idx] + 0.045) return;
+
+        // Lighting
+        const vLen = Math.hypot(-px, -py, CAMERA_DISTANCE - pz) || 1;
+        const vx = -px / vLen, vy = -py / vLen, vz = (CAMERA_DISTANCE - pz) / vLen;
+        let facing = nx * vx + ny * vy + nz * vz;
+        let rnx = nx, rny = ny, rnz = nz;
+        if (facing < 0) { rnx = -nx; rny = -ny; rnz = -nz; facing = -facing; }
+
+        const key = rnx * KEY_LIGHT[0] + rny * KEY_LIGHT[1] + rnz * KEY_LIGHT[2];
+        const diff = Math.max((key + 0.35) / 1.35, 0.0);
+        const rim = Math.max(rnx * RIM_LIGHT[0] + rny * RIM_LIGHT[1] + rnz * RIM_LIGHT[2], 0.0) * Math.pow(1.0 - Math.abs(facing), 2);
+        const hx = KEY_LIGHT[0] + vx, hy = KEY_LIGHT[1] + vy, hz = KEY_LIGHT[2] + vz;
+        const hl = Math.hypot(hx, hy, hz) || 1;
+        const mirror = Math.max((rnx * hx + rny * hy + rnz * hz) / hl, 0.0);
+        const amb = AMBIENT_MAT[mat];
+        const light = amb + (1.10 - amb) * diff + 0.30 * rim;
+
+        let cr = baseCol[0] * light;
+        let cg = baseCol[1] * light;
+        let cb = baseCol[2] * light;
+        if (mat === LILY_M || mat === DEW_M) {
+          const sh = clamp(1.05 - light, 0, 0.5) * 2.0;
+          cr *= 1.0 + sh * (PETAL_SHADOW[0] / 255.0 - 1.0);
+          cg *= 1.0 + sh * (PETAL_SHADOW[1] / 255.0 - 1.0);
+          cb *= 1.0 + sh * (PETAL_SHADOW[2] / 255.0 - 1.0);
+        }
+        const spec = 255.0 * SHINE_MAT[mat] * Math.pow(mirror, 24);
+        cr += spec; cg += spec; cb += spec;
+
+        if (freshGlow > 0.01) {
+          const fg = 0.7 * freshGlow;
+          cr = cr + (255 - cr) * fg;
+          cg = cg + (255 - cg) * fg;
+          cb = cb + (255 - cb) * fg;
+        }
+        // Giảm nhẹ ánh lấp lánh khi zoom sâu để tránh vùng trắng lóa
+        const glRaw = mat === DEW_M ? smoothstep(0.92, 0.99, mirror) : 0.0;
+        const gl = glRaw * (zoom > 1.3 ? 0.55 : 0.85);
+
+        // Splatting thích ứng theo zoom: tự động mở rộng bán kính phủ pixel khi phóng to
+        let rad = 0;
+        if (state.renderMode === 'dots') {
+          if (zoom > 1.85) rad = 2;      // phủ 4x4/5x5 ô khi zoom rất gần
+          else if (zoom > 1.08) rad = 1; // phủ 3x3 ô khi zoom vừa
+          if (mat === STAMEN_M && rad > 1) rad = 1;
+        }
+        const rMin = rad > 1 ? -1 : 0;
+        const rMax = rad > 1 ? 2 : rad;
+        for (let dr = rMin; dr <= rMax; dr++) {
+          const rr = row + dr;
+          if (rr < 0 || rr >= rows) continue;
+          for (let dc = rMin; dc <= rMax; dc++) {
+            const cc = col + dc;
+            if (cc < 0 || cc >= cols) continue;
+            const i2 = rr * cols + cc;
+            if (depth > nearBuf[i2] + 0.06) continue;
+            if (depth < nearBuf[i2]) {
+              nearBuf[i2] = depth;
+              matBuf[i2] = mat;
+              rBuf[i2] = 0; gBuf[i2] = 0; bBuf[i2] = 0; cntBuf[i2] = 0;
+            }
+            if (gl > sparkBuf[i2]) sparkBuf[i2] = gl;
+            rBuf[i2] += cr; gBuf[i2] += cg; bBuf[i2] += cb; cntBuf[i2] += 1;
+          }
+        }
+      }
+
+      function render(now) {
+        if (!state.started) return;
+        requestAnimationFrame(render);
+        if (!state.lastFrame) state.lastFrame = now;
+        const dt = Math.min(0.05, (now - state.lastFrame) / 1000);
+        state.lastFrame = now;
+        if (!state.paused) state.seconds += dt;
+
+        const sec = state.seconds;
+        const t = INTRO_SECONDS > 0 ? sec / INTRO_SECONDS : 1.0;
+        const phase = TAU * (((sec - INTRO_SECONDS) / LOOP_SECONDS) % 1.0 + 1.0) % TAU;
+        const bSec = t < 1.0 ? (t - 1.0) * INTRO_SECONDS : phase * LOOP_SECONDS / TAU;
+
+        const autoYaw = state.autoRotate ? phase + CLOSEUP_SLOWDOWN * Math.sin(phase) : 0;
+        const yaw = autoYaw + state.manualYaw + START_ANGLE * Math.PI / 180;
+        const tilt = (CAMERA_TILT * Math.PI / 180) + state.manualTilt;
+        const cyM = Math.cos(yaw), syM = Math.sin(yaw), cxM = Math.cos(tilt), sxM = Math.sin(tilt);
+        const view = [[1, 0, 0], [0, cxM, -sxM], [0, sxM, cxM]];
+        const yawMat = [[cyM, 0, syM], [0, 1, 0], [-syM, 0, cyM]];
+        const turn = matMul3(view, yawMat);
+        // Transpose to match Python's `v @ turn`
+        const turnT = [
+          [turn[0][0], turn[1][0], turn[2][0]],
+          [turn[0][1], turn[1][1], turn[2][1]],
+          [turn[0][2], turn[1][2], turn[2][2]]
+        ];
+
+        const [b0, b1, b2, b3] = CLOSEUP_TIMES;
+        const uLoop = phase / TAU;
+        const close = (t < 1.0 || !state.autoZoom) ? 0.0 : smoothstep(b0, b1, uLoop) * smoothstep(b3, b2, uLoop);
+        const zoom = Math.pow(CLOSEUP_ZOOM, close) * state.userZoom;
+        const shift = (1.0 - 1.0 / Math.pow(CLOSEUP_ZOOM, close)) / (1.0 - 1.0 / CLOSEUP_ZOOM);
+
+        const heroDef = lilyDefs[CLOSEUP_LILY] || lilyDefs[0];
+        const heroWorld = [
+          heroDef.origin[0] + heroDef.frame[1][0] * 0.45,
+          heroDef.origin[1] + heroDef.frame[1][1] * 0.45,
+          heroDef.origin[2] + heroDef.frame[1][2] * 0.45
+        ];
+        const heroCam = mulFrame(heroWorld, turnT);
+        const panX = heroCam[0] * shift;
+        const panY = -CENTER_HEIGHT * (1.0 - shift) + heroCam[1] * shift;
+
+        const viewW = Math.min(width, height * 0.72);
+        const focal = viewW * CAMERA_DISTANCE / VIEW_WIDTH;
+        const cx = width * 0.5, cy = height * 0.5;
+
+        // Xóa buffer
+        nearBuf.fill(Infinity);
+        cntBuf.fill(0);
+        matBuf.fill(0);
+        sparkBuf.fill(0);
+
+        // 1. Vẽ các phần cố định (giấy, nơ, lá, hoa hồng)
+        const nFixed = fxMat.length;
+        for (let i = 0; i < nFixed; i++) {
+          let fresh = 0;
+          if (t < 1.0) {
+            const age = (t - fxArrive[i]) * INTRO_SECONDS;
+            if (age < 0) continue;
+            fresh = Math.exp(-age / INTRO_GLOW);
+          }
+          const i3 = i * 3;
+          const x = fxPos[i3], y = fxPos[i3 + 1], z = fxPos[i3 + 2];
+          const px = x * turnT[0][0] + y * turnT[1][0] + z * turnT[2][0];
+          const py = x * turnT[0][1] + y * turnT[1][1] + z * turnT[2][1];
+          const pz = x * turnT[0][2] + y * turnT[1][2] + z * turnT[2][2];
+          const nx = fxNrm[i3], ny = fxNrm[i3 + 1], nz = fxNrm[i3 + 2];
+          const rnx = nx * turnT[0][0] + ny * turnT[1][0] + nz * turnT[2][0];
+          const rny = nx * turnT[0][1] + ny * turnT[1][1] + nz * turnT[2][1];
+          const rnz = nx * turnT[0][2] + ny * turnT[1][2] + nz * turnT[2][2];
+          plotPoint(px, py, pz, rnx, rny, rnz, [fxCol[i3], fxCol[i3 + 1], fxCol[i3 + 2]], fxMat[i], focal, zoom, panX, panY, cx, cy, fresh);
+        }
+
+        // 2. Tính độ nở & vẽ 9 bông Lily + nhụy
+        const bloomArr = [];
+        let bloomSum = 0;
+        for (let l = 0; l < lilyDefs.length; l++) {
+          const order = 0.30 * (1 - l / Math.max(1, lilyDefs.length - 1));
+          const opened = smoothstep(0, 1, (t - BLOOM_START) / (BLOOM_END - BLOOM_START) * 1.30 - order);
+          const bl = opened * (1.0 - BREATH * (0.5 + 0.5 * Math.sin(2 * phase + lilyDefs[l].offset)));
+          bloomArr.push(bl);
+          bloomSum += bl;
+        }
+        const curves = computeLilyCurves(bloomArr);
+        const lilyFramesT = lilyDefs.map((d) => matMul3(d.frame, turnT));
+        const lilyOrigT = lilyDefs.map((d) => mulFrame(d.origin, turnT));
+
+        for (let i = 0; i < lilyPts.length; i++) {
+          const pt = lilyPts[i];
+          let fresh = 0;
+          if (t < 1.0) {
+            const age = (t - pt.arrive) * INTRO_SECONDS;
+            if (age < 0) continue;
+            fresh = Math.exp(-age / INTRO_GLOW);
+          }
+          const cObj = curves[pt.l][pt.kind];
+          const stepIdx = Math.min(LILY_STEPS, Math.round(pt.s * LILY_STEPS));
+          const sn = cObj.sinA[stepIdx], cs = cObj.cosA[stepIdx];
+          const rad = cObj.rA[stepIdx] - pt.lift * cs;
+          const hgt = cObj.hA[stepIdx] + pt.lift * sn;
+          const ac = pt.across * (0.55 + 0.45 * bloomArr[pt.l]);
+          const sz = lilyDefs[pt.l].size;
+          const lx = (rad * pt.cPhi - ac * pt.sPhi) * sz;
+          const ly = hgt * sz;
+          const lz = (rad * pt.sPhi + ac * pt.cPhi) * sz;
+          const ft = lilyFramesT[pt.l], ot = lilyOrigT[pt.l];
+          const px = lx * ft[0][0] + ly * ft[1][0] + lz * ft[2][0] + ot[0];
+          const py = lx * ft[0][1] + ly * ft[1][1] + lz * ft[2][1] + ot[1];
+          const pz = lx * ft[0][2] + ly * ft[1][2] + lz * ft[2][2] + ot[2];
+
+          const nRad = pt.tiltS * sn - cs, nH = sn + pt.tiltS * cs;
+          const nlx = nRad * pt.cPhi - pt.tiltV * pt.sPhi;
+          const nly = nH;
+          const nlz = nRad * pt.sPhi + pt.tiltV * pt.cPhi;
+          const rnx = nlx * ft[0][0] + nly * ft[1][0] + nlz * ft[2][0];
+          const rny = nlx * ft[0][1] + nly * ft[1][1] + nlz * ft[2][1];
+          const rnz = nlx * ft[0][2] + nly * ft[1][2] + nlz * ft[2][2];
+          plotPoint(px, py, pz, rnx, rny, rnz, pt.col, pt.mat, focal, zoom, panX, panY, cx, cy, fresh);
+        }
+
+        for (let l = 0; l < lilyDefs.length; l++) {
+          const grow = 0.35 + 0.65 * bloomArr[l];
+          const g2 = grow * grow;
+          const ft = lilyFramesT[l], ot = lilyOrigT[l], sz = lilyDefs[l].size;
+          let fresh = 0;
+          if (t < 1.0) {
+            const age = (t - (0.02 + 0.80 * clamp((lilyDefs[l].origin[1] + 5.2) / 7.0, 0, 1))) * INTRO_SECONDS;
+            if (age < 0) continue;
+            fresh = Math.exp(-age / INTRO_GLOW);
+          }
+          for (let s = 0; s < stamenTemplate.length; s++) {
+            const st = stamenTemplate[s];
+            const lx = st.pos[0] * g2 * sz, ly = st.pos[1] * grow * sz, lz = st.pos[2] * g2 * sz;
+            const px = lx * ft[0][0] + ly * ft[1][0] + lz * ft[2][0] + ot[0];
+            const py = lx * ft[0][1] + ly * ft[1][1] + lz * ft[2][1] + ot[1];
+            const pz = lx * ft[0][2] + ly * ft[1][2] + lz * ft[2][2] + ot[2];
+            const rnx = st.nrm[0] * ft[0][0] + st.nrm[1] * ft[1][0] + st.nrm[2] * ft[2][0];
+            const rny = st.nrm[0] * ft[0][1] + st.nrm[1] * ft[1][1] + st.nrm[2] * ft[2][1];
+            const rnz = st.nrm[0] * ft[0][2] + st.nrm[1] * ft[1][2] + st.nrm[2] * ft[2][2];
+            plotPoint(px, py, pz, rnx, rny, rnz, st.col, STAMEN_M, focal, zoom, panX, panY, cx, cy, fresh);
+          }
+        }
+
+        // 3. Vẽ bướm xanh Morpho theo quỹ đạo gốc
+        const viewT = [
+          [view[0][0], view[1][0], view[2][0]],
+          [view[0][1], view[1][1], view[2][1]],
+          [view[0][2], view[1][2], view[2][2]]
+        ];
+        const beat = Math.sin(BUTTERFLY_FLAPS * phase);
+        const flap = (24 + 40 * beat) * Math.PI / 180;
+        const cf = Math.cos(flap), sf = Math.sin(flap);
+        const bp = butterflyPath(bSec);
+        const bpNext = butterflyPath(bSec + 0.04);
+        const bpPrev = butterflyPath(bSec - 0.04);
+        const ahead = vecNorm([(bpNext[0] - bpPrev[0]), (bpNext[1] - bpPrev[1]) * 0.6, (bpNext[2] - bpPrev[2])]);
+        const bSide = vecNorm(cross3([-0.15, 1.0, 0.75], ahead));
+        const bUp = cross3(ahead, bSide);
+        const bFrame = [bSide, bUp, ahead];
+        const bWhere = [bp[0], bp[1] - 0.05 * beat, bp[2]];
+
+        const plotBfly = (localPos, localNrm, col) => {
+          const w = mulFrame(localPos, bFrame);
+          const wn = mulFrame(localNrm, bFrame);
+          const camP = mulFrame([w[0] + bWhere[0], w[1] + bWhere[1], w[2] + bWhere[2]], viewT);
+          const camN = mulFrame(wn, viewT);
+          plotPoint(camP[0], camP[1], camP[2], camN[0], camN[1], camN[2], col, WING_M, focal, zoom, panX, panY, cx, cy, 0);
+        };
+        for (let i = 0; i < bflyWing.length; i++) {
+          const wg = bflyWing[i];
+          plotBfly([wg.x * cf, wg.x * sf, wg.z], [-sf, cf, 0], wg.col);
+          plotBfly([-wg.x * cf, wg.x * sf, wg.z], [sf, cf, 0], wg.col);
+        }
+        for (let i = 0; i < bflyBody.length; i++) {
+          const bd = bflyBody[i];
+          plotBfly(bd.pos, bd.nrm, bd.col);
+        }
+
+        // 4. Lấp các lỗ hổng nhỏ khi zoom gần (port hàm Scene._close_gaps từ lily_bouquet.py)
+        function closeGaps() {
+          for (let pass = 0; pass < 3; pass++) {
+            // Quét ngang (trái - phải)
+            for (let r = 0; r < rows; r++) {
+              const rowOff = r * cols;
+              for (let c = 1; c < cols - 1; c++) {
+                const idx = rowOff + c;
+                if (cntBuf[idx] > 0) continue;
+                const l = idx - 1, ri = idx + 1;
+                if (cntBuf[l] === 0 || cntBuf[ri] === 0) continue;
+                const dL = nearBuf[l], dR = nearBuf[ri];
+                if (Math.abs(dL - dR) < 0.42) {
+                  const cntSum = 2;
+                  rBuf[idx] = (rBuf[l] / cntBuf[l] + rBuf[ri] / cntBuf[ri]) * 0.5 * cntSum;
+                  gBuf[idx] = (gBuf[l] / cntBuf[l] + gBuf[ri] / cntBuf[ri]) * 0.5 * cntSum;
+                  bBuf[idx] = (bBuf[l] / cntBuf[l] + bBuf[ri] / cntBuf[ri]) * 0.5 * cntSum;
+                  cntBuf[idx] = cntSum;
+                  nearBuf[idx] = Math.max(dL, dR);
+                  matBuf[idx] = matBuf[l];
+                }
+              }
+            }
+            // Quét dọc (trên - dưới)
+            for (let r = 1; r < rows - 1; r++) {
+              const rowOff = r * cols;
+              for (let c = 0; c < cols; c++) {
+                const idx = rowOff + c;
+                if (cntBuf[idx] > 0) continue;
+                const u = idx - cols, d = idx + cols;
+                if (cntBuf[u] === 0 || cntBuf[d] === 0) continue;
+                const dU = nearBuf[u], dD = nearBuf[d];
+                if (Math.abs(dU - dD) < 0.42) {
+                  const cntSum = 2;
+                  rBuf[idx] = (rBuf[u] / cntBuf[u] + rBuf[d] / cntBuf[d]) * 0.5 * cntSum;
+                  gBuf[idx] = (gBuf[u] / cntBuf[u] + gBuf[d] / cntBuf[d]) * 0.5 * cntSum;
+                  bBuf[idx] = (bBuf[u] / cntBuf[u] + bBuf[d] / cntBuf[d]) * 0.5 * cntSum;
+                  cntBuf[idx] = cntSum;
+                  nearBuf[idx] = Math.max(dU, dD);
+                  matBuf[idx] = matBuf[u];
+                }
+              }
+            }
+          }
+        }
+        closeGaps();
+
+        // 5. Vẽ nền #050505 và render lưới ASCII / DOTS
+        const isAscii = state.renderMode === 'ascii';
+        let letters = 0;
+
+        if (!isAscii && imgData && imgU32) {
+          // Chế độ DOTS: ghi thẳng pixel 32-bit vào ImageData -> cực mượt, không lag!
+          imgU32.fill(0xFF050505); // ABGR cho #050505
+          const cw = canvas.width, ch = canvas.height;
+          const stepPx = Math.max(1, Math.round(cellW * dpr));
+          for (let r = 0; r < rows; r++) {
+            const py0 = Math.floor(r * cellH * dpr);
+            const py1 = Math.min(ch, py0 + stepPx);
+            for (let c = 0; c < cols; c++) {
+              const idx = r * cols + c;
+              const cnt = cntBuf[idx];
+              if (cnt === 0) continue;
+
+              const d0 = nearBuf[idx];
+              let closest = 99;
+              if (r > 0) closest = Math.min(closest, nearBuf[idx - cols]);
+              if (r < rows - 1) closest = Math.min(closest, nearBuf[idx + cols]);
+              if (c > 0) closest = Math.min(closest, nearBuf[idx - 1]);
+              if (c < cols - 1) closest = Math.min(closest, nearBuf[idx + 1]);
+              const ao = 1.0 - 0.26 * smoothstep(0.08, 0.45, d0 - closest);
+
+              // Tự động dịu độ sáng khi zoom gần để cánh hoa êm mắt, không bị chói
+              const zoomDim = 1.0 - 0.20 * smoothstep(1.15, 2.25, zoom);
+              const gain = 0.96 * zoomDim;
+              let cr = (rBuf[idx] / cnt) * ao * gain;
+              let cg = (gBuf[idx] / cnt) * ao * gain;
+              let cb = (bBuf[idx] / cnt) * ao * gain;
+              const sp = Math.min(0.65, sparkBuf[idx]);
+              if (sp > 0.05) {
+                cr += (255 - cr) * sp; cg += (255 - cg) * sp; cb += (255 - cb) * sp;
+              }
+              if (cr * 0.30 + cg * 0.59 + cb * 0.11 < 8) continue;
+
+              cr = clamp(cr | 0, 0, 255);
+              cg = clamp(cg | 0, 0, 255);
+              cb = clamp(cb | 0, 0, 255);
+              const abgr = (255 << 24) | (cb << 16) | (cg << 8) | cr;
+
+              const px0 = Math.floor(c * cellW * dpr);
+              const px1 = Math.min(cw, px0 + stepPx);
+              for (let y = py0; y < py1; y++) {
+                const rowStart = y * cw;
+                for (let x = px0; x < px1; x++) {
+                  imgU32[rowStart + x] = abgr;
+                }
+              }
+              letters++;
+            }
+          }
+          ctx.putImageData(imgData, 0, 0);
+        } else {
+          ctx.fillStyle = '#050505';
+          ctx.fillRect(0, 0, width, height);
+          ctx.font = `600 ${Math.max(9, cellH)}px "JetBrains Mono", Consolas, monospace`;
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+
+          const cellFillAlpha = 0.56;
+          for (let r = 0; r < rows; r++) {
+            const py = r * cellH + cellH * 0.5;
+            for (let c = 0; c < cols; c++) {
+              const idx = r * cols + c;
+              const cnt = cntBuf[idx];
+              if (cnt === 0) continue;
+
+              const d0 = nearBuf[idx];
+              let closest = 99;
+              if (r > 0) closest = Math.min(closest, nearBuf[idx - cols]);
+              if (r < rows - 1) closest = Math.min(closest, nearBuf[idx + cols]);
+              if (c > 0) closest = Math.min(closest, nearBuf[idx - 1]);
+              if (c < cols - 1) closest = Math.min(closest, nearBuf[idx + 1]);
+              const ao = 1.0 - OUTLINE * smoothstep(0.10, 0.50, d0 - closest);
+
+              let cr = (rBuf[idx] / cnt) * ao * 1.08;
+              let cg = (gBuf[idx] / cnt) * ao * 1.08;
+              let cb = (bBuf[idx] / cnt) * ao * 1.08;
+              const sp = Math.min(1.0, sparkBuf[idx]);
+              if (sp > 0.05) {
+                cr += (255 - cr) * sp; cg += (255 - cg) * sp; cb += (255 - cb) * sp;
+              }
+              const lum = cr * 0.30 + cg * 0.59 + cb * 0.11;
+              if (lum < 8) continue;
+
+              cr = clamp(Math.round(cr), 0, 255);
+              cg = clamp(Math.round(cg), 0, 255);
+              cb = clamp(Math.round(cb), 0, 255);
+
+              const px = c * cellW + cellW * 0.5;
+              ctx.fillStyle = `rgb(${Math.round(cr * cellFillAlpha)},${Math.round(cg * cellFillAlpha)},${Math.round(cb * cellFillAlpha)})`;
+              ctx.fillRect(c * cellW, r * cellH, cellW + 0.5, cellH + 0.5);
+
+              const mat = sp > 0.45 ? DEW_M : matBuf[idx];
+              const level = (lum > 52 ? 1 : 0) + (lum > 118 ? 1 : 0);
+              const tok = TOKENS[mat][level];
+              const ch = tok[(c + 5 * r) % tok.length];
+              if (ch !== ' ') {
+                ctx.fillStyle = `rgb(${cr},${cg},${cb})`;
+                ctx.fillText(ch, Math.round(px), Math.round(py));
+                letters++;
+              }
+            }
+          }
+        }
+
+        // 6. Hạt bụi ánh sáng Intro bay từ đuôi bướm về vị trí thật trên bó hoa
+        if (t < 1.0) {
+          for (let i = 0; i < introDots.length; i++) {
+            const d = introDots[i];
+            const p = 1.0 + (t - d.arrive) / INTRO_FLIGHT;
+            if (p <= 0 || p >= 1) continue;
+            const ease = smoothstep(0, 1, p);
+            const sV = mulFrame(d.start3, viewT);
+            const sD = CAMERA_DISTANCE - sV[2];
+            const sSc = focal * zoom / Math.max(0.5, sD);
+            const sx = cx + sSc * (sV[0] - panX) + d.jitterX * viewW;
+            const sy = cy - sSc * (sV[1] - panY) + d.jitterY * viewW;
+            const tx = cx + (Math.sin(i * 1.7) * 0.14) * viewW * (1 - ease);
+            const ty = cy - (0.04 + Math.cos(i * 2.3) * 0.14) * viewW * (1 - ease);
+            const dx = sx * (1 - ease) + tx * ease + d.driftX * viewW * Math.sin(Math.PI * p);
+            const dy = sy * (1 - ease) + ty * ease + d.driftY * viewW * Math.sin(Math.PI * p);
+            ctx.fillStyle = `rgba(${DUST_COLOR[0]},${DUST_COLOR[1]},${DUST_COLOR[2]},${(0.35 + 0.65 * (1 - p)).toFixed(2)})`;
+            ctx.fillRect(dx, dy, 2.2, 2.2);
+          }
+        }
+
+        updateHUD(t, yaw * 180 / Math.PI, bloomSum / Math.max(1, lilyDefs.length), letters);
+      }
+
+      // =========================================================================
+      // 6. MÀN HÌNH KHÓA 2 BƯỚC & MODAL SỬA TRỰC TIẾP (GIỮ NGUYÊN)
+      // =========================================================================
+      function triggerShake() {
+        lockCard.classList.remove('shake-error');
+        void lockCard.offsetWidth;
+        lockCard.classList.add('shake-error');
+      }
+
+      function unlockAndStart() {
+        if (state.started) return;
+        state.started = true;
+        state.seconds = 0;
+        state.lastFrame = 0;
+        startOverlay.style.opacity = '0';
+        startOverlay.style.pointerEvents = 'none';
+        setTimeout(() => startOverlay.classList.add('hidden'), 700);
+        hudBadge.classList.remove('hidden');
+        hudBadge.classList.add('flex');
+        controlBar.classList.remove('hidden');
+        controlBar.classList.add('flex');
+        requestAnimationFrame(render);
+      }
+
+      nameForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        if (nameInput.value.trim().toLowerCase() === lockConfig.name.trim().toLowerCase()) {
+          nameError.classList.add('hidden');
+          stepName.classList.add('hidden');
+          stepPasscode.classList.remove('hidden');
+          lockStepBadge.textContent = 'step 2/2 // passcode';
+          passcodeInput.value = '';
+          passcodeError.classList.add('hidden');
+          setTimeout(() => passcodeInput.focus(), 80);
+        } else {
+          nameError.classList.remove('hidden');
+          triggerShake();
+        }
+      });
+      nameInput.addEventListener('input', () => nameError.classList.add('hidden'));
+
+      backToNameBtn.addEventListener('click', () => {
+        stepPasscode.classList.add('hidden');
+        stepName.classList.remove('hidden');
+        lockStepBadge.textContent = 'step 1/2 // private_garden';
+        passcodeError.classList.add('hidden');
+        setTimeout(() => nameInput.focus(), 80);
+      });
+
+      togglePassBtn.addEventListener('click', () => {
+        const isPass = passcodeInput.type === 'password';
+        passcodeInput.type = isPass ? 'text' : 'password';
+        eyeOpenIcon.classList.toggle('hidden', isPass);
+        eyeClosedIcon.classList.toggle('hidden', !isPass);
+      });
+
+      passcodeInput.addEventListener('input', () => {
+        passcodeInput.value = passcodeInput.value.replace(/\D/g, '').slice(0, 8);
+        passcodeError.classList.add('hidden');
+        if (passcodeInput.value === lockConfig.passcode) unlockAndStart();
+      });
+
+      passcodeForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        if (passcodeInput.value === lockConfig.passcode) unlockAndStart();
+        else { passcodeError.classList.remove('hidden'); triggerShake(); }
+      });
+
+      function openEditModal() {
+        editNameInput.value = lockConfig.name;
+        editPassInput.value = lockConfig.passcode;
+        editHintInput.value = lockConfig.hint;
+        editTitleInput.value = lockConfig.title;
+        editSubtitleInput.value = lockConfig.subtitle;
+        editModalMsg.classList.add('hidden');
+        editLockModal.classList.remove('hidden');
+        editLockModal.classList.add('flex');
+      }
+      function closeEditModal() {
+        editLockModal.classList.add('hidden');
+        editLockModal.classList.remove('flex');
+      }
+      if (editLockBtnOverlay) editLockBtnOverlay.addEventListener('click', openEditModal);
+      if (editLockBtnBar) editLockBtnBar.addEventListener('click', openEditModal);
+      closeEditModalBtn.addEventListener('click', closeEditModal);
+      editLockModal.addEventListener('click', (e) => { if (e.target === editLockModal) closeEditModal(); });
+      editPassInput.addEventListener('input', () => { editPassInput.value = editPassInput.value.replace(/\D/g, '').slice(0, 8); });
+
+      editLockForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        lockConfig = {
+          name: editNameInput.value.trim() || DEFAULT_LOCK_CONFIG.name,
+          passcode: editPassInput.value.replace(/\D/g, '').slice(0, 8) || DEFAULT_LOCK_CONFIG.passcode,
+          hint: editHintInput.value.trim(),
+          title: editTitleInput.value.trim() || DEFAULT_LOCK_CONFIG.title,
+          subtitle: editSubtitleInput.value.trim() || DEFAULT_LOCK_CONFIG.subtitle
+        };
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(lockConfig));
+        applyLockConfigToUI();
+        editModalMsg.classList.remove('hidden');
+        setTimeout(closeEditModal, 650);
+      });
+
+      resetLockConfigBtn.addEventListener('click', () => {
+        lockConfig = { ...DEFAULT_LOCK_CONFIG };
+        localStorage.removeItem(STORAGE_KEY);
+        applyLockConfigToUI();
+        openEditModal();
+      });
+
+      // Các nút thanh điều khiển
+      pauseBtn.addEventListener('click', () => {
+        state.paused = !state.paused;
+        pauseIcon.classList.toggle('hidden', state.paused);
+        playIcon.classList.toggle('hidden', !state.paused);
+        pauseLabel.textContent = state.paused ? 'Tiếp tục' : 'Tạm dừng';
+      });
+      replayBtn.addEventListener('click', () => {
+        state.seconds = 0;
+        state.paused = false;
+        pauseIcon.classList.remove('hidden');
+        playIcon.classList.add('hidden');
+        pauseLabel.textContent = 'Tạm dừng';
+      });
+      autoRotateBtn.addEventListener('click', () => {
+        state.autoRotate = !state.autoRotate;
+        autoRotateBtn.classList.toggle('active', state.autoRotate);
+      });
+      autoZoomBtn.addEventListener('click', () => {
+        state.autoZoom = !state.autoZoom;
+        autoZoomBtn.classList.toggle('active', state.autoZoom);
+      });
+      modeBtn.addEventListener('click', () => {
+        state.renderMode = state.renderMode === 'ascii' ? 'dots' : 'ascii';
+        modeBadge.textContent = state.renderMode === 'ascii' ? 'ASCII' : 'DOTS';
+        updateGridSize();
+      });
+      densityBtn.addEventListener('click', () => {
+        state.density = state.density === 'high' ? 'ultra' : 'high';
+        densityBadge.textContent = state.density.toUpperCase();
+        updateGridSize();
+        buildBouquet();
+      });
+      zoomSlider.addEventListener('input', (e) => {
+        state.userZoom = parseFloat(e.target.value);
+      });
+
+      // Kéo chuột / chạm vuốt để xoay góc nhìn 3D
+      function startDrag(x, y) {
+        if (!state.started) return;
+        state.isDragging = true;
+        state.lastPointerX = x;
+        state.lastPointerY = y;
+      }
+      function moveDrag(x, y) {
+        if (!state.isDragging) return;
+        const dx = x - state.lastPointerX;
+        const dy = y - state.lastPointerY;
+        state.lastPointerX = x;
+        state.lastPointerY = y;
+        state.manualYaw += dx * 0.008;
+        state.manualTilt = clamp(state.manualTilt + dy * 0.006, -0.55, 0.55);
+      }
+      function endDrag() { state.isDragging = false; }
+
+      canvas.addEventListener('mousedown', (e) => startDrag(e.clientX, e.clientY));
+      window.addEventListener('mousemove', (e) => moveDrag(e.clientX, e.clientY));
+      window.addEventListener('mouseup', endDrag);
+      canvas.addEventListener('touchstart', (e) => {
+        if (e.touches.length === 1) startDrag(e.touches[0].clientX, e.touches[0].clientY);
+      }, { passive: true });
+      canvas.addEventListener('touchmove', (e) => {
+        if (e.touches.length === 1) moveDrag(e.touches[0].clientX, e.touches[0].clientY);
+      }, { passive: true });
+      canvas.addEventListener('touchend', endDrag);
+    })();
+  </script>
+</body>
+</html>
